@@ -28,8 +28,7 @@ const labels = {
   S4: 'S4 — Pickup unavailable',
   S5: 'S5 — Cart',
   S6: 'S6 — Checkout and order review',
-  S7: 'S7 — Order confirmation',
-  S8: 'S8 — Shipping unavailable'
+  S7: 'S7 — Order confirmation'
 };
 
 function freshState() {
@@ -257,6 +256,15 @@ function renderS3() {
 
 function renderS4() {
   const d =state.draft;
+  if (d.fulfillment === 'shipping') {
+    let html='<p class="state-label">S4 — Shipping unavailable</p><h2 id="heading" tabindex="-1">Free shipping unavailable.</h2>';
+    html +='<div class="two-col"><div class="panel"><p>Your selected headphones can’t be shipped right now. Your product choices have been saved.</p>' +
+      '<p>The price has not changed. Choose store pickup instead. Nothing is switched automatically.</p>'+
+      '<div class="btn-row"><button type="button" class="btn primary" id="switch-pickup" data-action="switchPickup">Choose a pickup store</button>'+
+      '<button type="button" class="btn secondary" id="back-details" data-action="backToDetails">Back to product details</button></div></div>'+
+      summaryBox(d,'Your saved choices','Free shipping (not available)' ) +'</div>';
+    return html;
+  }
   const sName =getStore(d.store).name;
   let html=head( 'S4', 'Pickup unavailable at ' + sName +'.');
   html +='<div class="two-col"><div class="panel"><p>Your selected headphones aren’t available for pickup here. Your product choices have been saved.</p>' +
@@ -264,17 +272,6 @@ function renderS4() {
     '<div class="btn-row"><button type="button" class="btn primary" id="other-store" data-action="anotherStore">Choose another store</button>'+
     '<button type="button" class="btn secondary" id="switch-ship" data-action="switchShip">Switch to free shipping</button></div></div>'+
     summaryBox(d,'Your saved choices','Store pickup (not available at ' + sName+')' ) +'</div>';
-  return html;
-}
-
-function renderS8() {
-  const d =state.draft;
-  let html=head( 'S8', 'Free shipping is unavailable for this item.');
-  html +='<div class="two-col"><div class="panel"><p>Your selected headphones can’t be shipped right now. Your product choices have been saved.</p>' +
-    '<p>The price has not changed. Choose store pickup instead. Nothing is switched automatically.</p>'+
-    '<div class="btn-row"><button type="button" class="btn primary" id="switch-pickup" data-action="switchPickup">Choose a pickup store</button>'+
-    '<button type="button" class="btn secondary" id="back-details" data-action="backToDetails">Back to product details</button></div></div>'+
-    summaryBox(d,'Your saved choices','Free shipping (not available)' ) +'</div>';
   return html;
 }
 
@@ -369,14 +366,14 @@ function renderS7() {
   return html;
 }
 
-const screens = { S1: renderS1,S2: renderS2, S3: renderS3,S4: renderS4,S5: renderS5, S6: renderS6, S7: renderS7, S8: renderS8 };
+const screens = { S1: renderS1,S2: renderS2, S3: renderS3,S4: renderS4,S5: renderS5, S6: renderS6, S7: renderS7 };
 
 function guard() {
   const s = state.screen;
-  if(['S2','S3','S4','S8'].indexOf(s) >=0 && !state.draft.id)state.screen = 'S1' ;
-  if (s === 'S8' && state.draft.fulfillment !== 'shipping') state.screen = 'S2';
-  if (s === 'S3' || s ==='S4' ) { if(state.draft.fulfillment !=='pickup') state.screen ='S2'; }
-  if (s=== 'S4' && !state.draft.store)state.screen= 'S3';
+  if(['S2','S3','S4'].indexOf(s) >=0 && !state.draft.id)state.screen = 'S1' ;
+  if (s === 'S3' && state.draft.fulfillment !=='pickup') state.screen ='S2';
+  if (s === 'S4' && !state.draft.fulfillment) state.screen ='S2';
+  if (s=== 'S4' && state.draft.fulfillment === 'pickup' && !state.draft.store)state.screen= 'S3';
   if (s=== 'S6' && !state.cart)state.screen= 'S5';
   if (s=== 'S7' && !state.order)state.screen= 'S1';
 }
@@ -442,7 +439,7 @@ function clearAll() {
   announce('Filters cleared. Showing ' + products.length + ' of '+products.length+ ' headphones');
 }
 
-// Shipping is always unavailable (S8), and the first pickup store checked is
+// Shipping is always unavailable (S4), and the first pickup store checked is
 // always unavailable (S4), so users must recover by picking another store.
 function storeFails(id) {
   if (!state.failedStore) state.failedStore = id;
@@ -458,7 +455,7 @@ function submitDetails() {
   if(d.fulfillment === 'pickup') {
     go('S3');
   } else {
-    go('S8');
+    go('S4');
   }
 }
 
@@ -547,7 +544,7 @@ const actions ={
   switchShip: function () {
     state.draft.fulfillment='shipping' ;
     state.draft.store='' ;
-    go('S8');
+    go('S4');
   },
   switchPickup: function () {
     state.draft.fulfillment='pickup' ;
