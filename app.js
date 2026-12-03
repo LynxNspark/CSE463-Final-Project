@@ -18,7 +18,7 @@ const stores = [
 ];
 
 const TAX_RATE = 0.08;
-const KEY='hp-milestone-2' ;
+const KEY='hp-milestone-3' ;
 const colorHex ={ Black: '#222222',Blue: '#2b6cde',White: '#f6f6f6',Silver: '#b9bec7', Rose: '#e8909f' };
 
 const labels = {
@@ -369,6 +369,7 @@ function renderS7() {
 const screens = { S1: renderS1,S2: renderS2, S3: renderS3,S4: renderS4,S5: renderS5, S6: renderS6, S7: renderS7 };
 
 function guard() {
+  if (!screens[state.screen]) state.screen = 'S1';
   const s = state.screen;
   if(['S2','S3','S4'].indexOf(s) >=0 && !state.draft.id)state.screen = 'S1' ;
   if (s === 'S3' && state.draft.fulfillment !=='pickup') state.screen ='S2';
