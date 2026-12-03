@@ -28,7 +28,8 @@ const labels = {
   S4: 'S4 — Pickup unavailable',
   S5: 'S5 — Cart',
   S6: 'S6 — Checkout and order review',
-  S7: 'S7 — Order confirmation'
+  S7: 'S7 — Order confirmation',
+  S8: 'S8 — Shipping unavailable'
 };
 
 function freshState() {
@@ -38,7 +39,7 @@ function freshState() {
     applied: { maxPrice: '', wireless: false, anc: false },
     draft: { id: null,color: '',qty: 1, fulfillment: '',store: '' },
     editing: false,
-    unavailableStore: '',
+    failedOption: '',
     cart: null,
     checkout: { name: '', email: '',street: '', city: '',state: '', zip: '' },
     order: null
@@ -266,6 +267,17 @@ function renderS4() {
   return html;
 }
 
+function renderS8() {
+  const d =state.draft;
+  let html=head( 'S8', 'Free shipping is unavailable for this item.');
+  html +='<div class="two-col"><div class="panel"><p>Your selected headphones can’t be shipped right now. Your product choices have been saved.</p>' +
+    '<p>The price has not changed. Choose store pickup instead. Nothing is switched automatically.</p>'+
+    '<div class="btn-row"><button type="button" class="btn primary" id="switch-pickup" data-action="switchPickup">Choose a pickup store</button>'+
+    '<button type="button" class="btn secondary" id="back-details" data-action="backToDetails">Back to product details</button></div></div>'+
+    summaryBox(d,'Your saved choices','Free shipping (not available)' ) +'</div>';
+  return html;
+}
+
 function renderS5() {
   const c = state.cart;
   let html = head('S5','Your cart' );
@@ -357,11 +369,12 @@ function renderS7() {
   return html;
 }
 
-const screens = { S1: renderS1,S2: renderS2, S3: renderS3,S4: renderS4,S5: renderS5, S6: renderS6, S7: renderS7 };
+const screens = { S1: renderS1,S2: renderS2, S3: renderS3,S4: renderS4,S5: renderS5, S6: renderS6, S7: renderS7, S8: renderS8 };
 
 function guard() {
   const s = state.screen;
-  if(['S2','S3','S4'].indexOf(s) >=0 && !state.draft.id)state.screen = 'S1' ;
+  if(['S2','S3','S4','S8'].indexOf(s) >=0 && !state.draft.id)state.screen = 'S1' ;
+  if (s === 'S8' && state.draft.fulfillment !== 'shipping') state.screen = 'S2';
   if (s === 'S3' || s ==='S4' ) { if(state.draft.fulfillment !=='pickup') state.screen ='S2'; }
   if (s=== 'S4' && !state.draft.store)state.screen= 'S3';
   if (s=== 'S6' && !state.cart)state.screen= 'S5';
@@ -429,6 +442,14 @@ function clearAll() {
   announce('Filters cleared. Showing ' + products.length + ' of '+products.length+ ' headphones');
 }
 
+// The first fulfillment option the user tries (a pickup store or shipping)
+// always fails, so every user has to recover by trying a different option.
+// Retrying that same option keeps failing; any other option works.
+function attemptFails(option) {
+  if (!state.failedOption) state.failedOption = option;
+  return option === state.failedOption;
+}
+
 function submitDetails() {
   const d=state.draft;
   errors={};
@@ -437,6 +458,8 @@ function submitDetails() {
   if (Object.keys(errors).length) { render(); return; }
   if(d.fulfillment === 'pickup') {
     go('S3');
+  } else if (attemptFails('shipping')) {
+    go('S8');
   } else{
     saveToCart();
     go( 'S5');
@@ -451,10 +474,8 @@ function checkStore() {
     render();
     return;
   }
-  // The first store checked is always unavailable, so every user hits S4
-  // and has to pick another store or switch to shipping.
-  if (!state.unavailableStore) state.unavailableStore = d.store;
-  if(getStore(d.store).available && d.store !== state.unavailableStore){
+  const fails = attemptFails(d.store) || !getStore(d.store).available;
+  if(!fails){
     saveToCart();
     go('S5' );
   } else {
@@ -531,8 +552,14 @@ const actions ={
   switchShip: function () {
     state.draft.fulfillment='shipping' ;
     state.draft.store='' ;
+    if (attemptFails('shipping')) { go('S8'); return; }
     saveToCart();
     go('S5');
+  },
+  switchPickup: function () {
+    state.draft.fulfillment='pickup' ;
+    state.draft.store='' ;
+    go('S3');
   },
   editCart: function () {
     state.draft=Object.assign({},state.cart);
