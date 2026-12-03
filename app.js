@@ -25,7 +25,7 @@ const labels = {
   S1: 'S1 — Product results',
   S2: 'S2 — Product details',
   S3: 'S3 — Pickup selection',
-  S4: 'S4 — Pickup unavailable',
+  S4: 'S4 — Unavailable',
   S5: 'S5 — Cart',
   S6: 'S6 — Checkout and order review',
   S7: 'S7 — Order confirmation'
@@ -257,7 +257,7 @@ function renderS3() {
 function renderS4() {
   const d =state.draft;
   if (d.fulfillment === 'shipping') {
-    let html='<p class="state-label">S4 — Shipping unavailable</p><h2 id="heading" tabindex="-1">Free shipping unavailable.</h2>';
+    let html=head( 'S4', 'Free shipping unavailable.');
     html +='<div class="two-col"><div class="panel"><p>Your selected headphones can’t be shipped right now. Your product choices have been saved.</p>' +
       '<p>The price has not changed. Choose store pickup instead. Nothing is switched automatically.</p>'+
       '<div class="btn-row"><button type="button" class="btn primary" id="switch-pickup" data-action="switchPickup">Choose a pickup store</button>'+
