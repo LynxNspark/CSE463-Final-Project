@@ -38,6 +38,7 @@ function freshState() {
     applied: { maxPrice: '', wireless: false, anc: false },
     draft: { id: null,color: '',qty: 1, fulfillment: '',store: '' },
     editing: false,
+    unavailableStore: '',
     cart: null,
     checkout: { name: '', email: '',street: '', city: '',state: '', zip: '' },
     order: null
@@ -450,7 +451,10 @@ function checkStore() {
     render();
     return;
   }
-  if(getStore(d.store).available){
+  // The first store checked is always unavailable, so every user hits S4
+  // and has to pick another store or switch to shipping.
+  if (!state.unavailableStore) state.unavailableStore = d.store;
+  if(getStore(d.store).available && d.store !== state.unavailableStore){
     saveToCart();
     go('S5' );
   } else {
