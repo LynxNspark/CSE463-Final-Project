@@ -18,7 +18,7 @@ const stores = [
 ];
 
 const TAX_RATE = 0.08;
-const KEY='hp-milestone-1' ;
+const KEY='hp-milestone-2' ;
 const colorHex ={ Black: '#222222',Blue: '#2b6cde',White: '#f6f6f6',Silver: '#b9bec7', Rose: '#e8909f' };
 
 const labels = {
@@ -39,7 +39,7 @@ function freshState() {
     applied: { maxPrice: '', wireless: false, anc: false },
     draft: { id: null,color: '',qty: 1, fulfillment: '',store: '' },
     editing: false,
-    failedOption: '',
+    failedStore: '',
     cart: null,
     checkout: { name: '', email: '',street: '', city: '',state: '', zip: '' },
     order: null
@@ -442,12 +442,11 @@ function clearAll() {
   announce('Filters cleared. Showing ' + products.length + ' of '+products.length+ ' headphones');
 }
 
-// The first fulfillment option the user tries (a pickup store or shipping)
-// always fails, so every user has to recover by trying a different option.
-// Retrying that same option keeps failing; any other option works.
-function attemptFails(option) {
-  if (!state.failedOption) state.failedOption = option;
-  return option === state.failedOption;
+// Shipping is always unavailable (S8), and the first pickup store checked is
+// always unavailable (S4), so users must recover by picking another store.
+function storeFails(id) {
+  if (!state.failedStore) state.failedStore = id;
+  return id === state.failedStore || !getStore(id).available;
 }
 
 function submitDetails() {
@@ -458,11 +457,8 @@ function submitDetails() {
   if (Object.keys(errors).length) { render(); return; }
   if(d.fulfillment === 'pickup') {
     go('S3');
-  } else if (attemptFails('shipping')) {
+  } else {
     go('S8');
-  } else{
-    saveToCart();
-    go( 'S5');
   }
 }
 
@@ -474,8 +470,7 @@ function checkStore() {
     render();
     return;
   }
-  const fails = attemptFails(d.store) || !getStore(d.store).available;
-  if(!fails){
+  if(!storeFails(d.store)){
     saveToCart();
     go('S5' );
   } else {
@@ -552,9 +547,7 @@ const actions ={
   switchShip: function () {
     state.draft.fulfillment='shipping' ;
     state.draft.store='' ;
-    if (attemptFails('shipping')) { go('S8'); return; }
-    saveToCart();
-    go('S5');
+    go('S8');
   },
   switchPickup: function () {
     state.draft.fulfillment='pickup' ;
