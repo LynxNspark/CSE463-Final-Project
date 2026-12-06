@@ -130,6 +130,15 @@ input[aria-invalid=true] { border-color: #b00020 !important; background: #fff6f7
 .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .card { background: #fff; border: 1px solid #ccd3e0; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; }
 .card .btn { margin-top: auto; }
+.card { cursor: pointer; }
+.card:hover {border-color: #0046be; box-shadow: 0 2px 8px rgba(0,70,190,.18); }
+.specs.card-specs { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); overflow-wrap: break-word; }
+.swatch-row { margin: 0 0 10px; }
+.swatch-row .field-label {font-size: 0.9rem; margin-bottom: 6px; }
+.swatches { display: flex;gap: 8px; flex-wrap: wrap; }
+.swatch { width: 32px; height: 32px;border: 2px solid #8a93a6; border-radius: 4px; padding: 0; cursor: pointer; }
+.swatch:hover { border-color: #0046be; }
+.swatch.selected {border: 3px solid #0046be; box-shadow: 0 0 0 2px #fff inset; }
 .hp-img { width: 100%; max-width: 130px; height: auto; display: block; margin: 0 auto 8px; padding: 18px; background: #eef2fa; border-radius: 6px; }
 .price { font-size: 1.4rem; font-weight: bold; margin: 0 0 8px; }
 

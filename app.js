@@ -38,6 +38,7 @@ function freshState() {
     applied: { maxPrice: '', wireless: false, anc: false },
     draft: { id: null,color: '',qty: 1, fulfillment: '',store: '' },
     editing: false,
+    cardColors: {},
     failedStore: '',
     cart: null,
     checkout: { name: '', email: '',street: '', city: '',state: '', zip: '' },
@@ -85,15 +86,29 @@ function headphoneSvg(color) {
     '</svg>';
 }
 
-function specList(p) {
-  return '<dl class="specs">'+
+function specList(p,inCard) {
+  return '<dl class="specs'+ (inCard ? ' card-specs' : '') +'">'+
     '<dt>Model</dt><dd>'+ p.model + '</dd>' +
     '<dt>Brand</dt><dd>'+ p.brand + '</dd>' +
     '<dt>Connection</dt><dd>' + (p.wireless ? 'Wireless' : 'Wired') +'</dd>'+
     '<dt>Active noise cancellation</dt><dd>' + (p.anc ? 'Yes' : 'No') +'</dd>'+
     '<dt>Battery life</dt><dd>' + p.battery +'</dd>'+
-    '<dt>Available colors</dt><dd>'+ p.colors.join( ', ' ) + '</dd>' +
+    (inCard ? '' : '<dt>Available colors</dt><dd>'+ p.colors.join( ', ' ) + '</dd>') +
     '</dl>' ;
+}
+
+function cardColor(p) {
+  const c =state.cardColors[p.id];
+  return p.colors.indexOf(c) >=0 ? c : p.colors[0];
+}
+
+function swatches(p) {
+  const sel= cardColor(p);
+  return '<div class="swatch-row"><span class="field-label">Color: '+ sel+'</span><div class="swatches">' +
+    p.colors.map(function (c) {
+      return '<button type="button" class="swatch'+(c=== sel ? ' selected' : '' )+ '" id="swatch-'+p.id+ '-' + c + '" data-action="pickColor" data-id="'+ p.id+'" data-color="' +c+ '"'+
+        ' style="background:'+ colorHex[c]+ '" aria-pressed="' +(c===sel)+'" aria-label="'+ c+ ' for '+ p.name +'" title="'+c+'"></button>';
+    }).join('') + '</div></div>';
 }
 
 function fulfillText(item) {
@@ -185,8 +200,8 @@ function renderS1() {
   }else {
     html +='<ul class="grid">' ;
     list.forEach(function (p) {
-      html +='<li class="card">'+headphoneSvg(p.colors[0])+
-        '<h3>' + p.name + '</h3><p class="price">'+ money(p.price) +'</p>' + specList(p)+
+      html +='<li class="card" data-action="viewProduct" data-id="'+ p.id+'">'+headphoneSvg(cardColor(p))+
+        '<h3>' + p.name + '</h3><p class="price">'+ money(p.price) +'</p>' + swatches(p) + specList(p, true)+
         '<button type="button" class="btn primary" id="view-'+ p.id + '" data-action="viewProduct" data-id="'+p.id+ '">View details<span class="sr-only"> for '+ p.name + '</span></button></li>';
     });
     html+='</ul>' ;
@@ -412,6 +427,9 @@ function openProduct(id) {
   if(state.draft.id !==id){
     state.draft= (c && c.id ===id) ? Object.assign({},c) : { id: id, color: '',qty: 1,fulfillment: '', store: '' };
   }
+  const picked=state.cardColors[id];
+  if (picked)state.draft.color =picked;
+  else if(!state.draft.color)state.draft.color= getProduct(id).colors[0];
   state.editing= !!(c && c.id=== id);
   go( 'S2' );
 }
@@ -532,6 +550,11 @@ const actions ={
   goS1: function () { go( 'S1'); },
   goCart: function () { go( 'S5'); },
   viewProduct: function (data) { openProduct(data.id); },
+  pickColor: function (data) {
+    state.cardColors[data.id]= data.color;
+    render();
+    announce( data.color + ' selected');
+  },
   removeChip: function (data) {
     const key = data.key;
     const empty =key === 'maxPrice' ? '' : false;
@@ -598,7 +621,7 @@ app.addEventListener('change',function (e) {
     if (t.id ==='anc')state.filters.anc = t.checked;
     save();
   }else if(state.screen === 'S2' ){
-    if (t.name=== 'color' ) state.draft.color= t.value;
+    if (t.name=== 'color' ) { state.draft.color= t.value; state.cardColors[state.draft.id] =t.value; }
     if (t.name=== 'fulfillment' ) state.draft.fulfillment= t.value;
     if (t.id=== 'qty' ) state.draft.qty= Number(t.value);
     errors = {};
