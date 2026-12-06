@@ -38,6 +38,7 @@ function freshState() {
     applied: { maxPrice: '', wireless: false, anc: false },
     draft: { id: null,color: '',qty: 1, fulfillment: '',store: '' },
     editing: false,
+    cardColors: {},
     failedStore: '',
     cart: null,
     checkout: { name: '', email: '',street: '', city: '',state: '', zip: '' },
@@ -85,15 +86,29 @@ function headphoneSvg(color) {
     '</svg>';
 }
 
-function specList(p) {
-  return '<dl class="specs">'+
+function specList(p,inCard) {
+  return '<dl class="specs'+ (inCard ? ' card-specs' : '') +'">'+
     '<dt>Model</dt><dd>'+ p.model + '</dd>' +
     '<dt>Brand</dt><dd>'+ p.brand + '</dd>' +
     '<dt>Connection</dt><dd>' + (p.wireless ? 'Wireless' : 'Wired') +'</dd>'+
     '<dt>Active noise cancellation</dt><dd>' + (p.anc ? 'Yes' : 'No') +'</dd>'+
     '<dt>Battery life</dt><dd>' + p.battery +'</dd>'+
-    '<dt>Available colors</dt><dd>'+ p.colors.join( ', ' ) + '</dd>' +
+    (inCard ? '' : '<dt>Available colors</dt><dd>'+ p.colors.join( ', ' ) + '</dd>') +
     '</dl>' ;
+}
+
+function cardColor(p) {
+  const c =state.cardColors[p.id];
+  return p.colors.indexOf(c) >=0 ? c : p.colors[0];
+}
+
+function swatches(p) {
+  const sel= cardColor(p);
+  return '<div class="swatch-row"><span class="field-label">Color: '+ sel+'</span><div class="swatches">' +
+    p.colors.map(function (c) {
+      return '<button type="button" class="swatch'+(c=== sel ? ' selected' : '' )+ '" id="swatch-'+p.id+ '-' + c + '" data-action="pickColor" data-id="'+ p.id+'" data-color="' +c+ '"'+
+        ' style="background:'+ colorHex[c]+ '" aria-pressed="' +(c===sel)+'" aria-label="'+ c+ ' for '+ p.name +'" title="'+c+'"></button>';
+    }).join('') + '</div></div>';
 }
 
 function fulfillText(item) {
@@ -185,8 +200,8 @@ function renderS1() {
   }else {
     html +='<ul class="grid">' ;
     list.forEach(function (p) {
-      html +='<li class="card">'+headphoneSvg(p.colors[0])+
-        '<h3>' + p.name + '</h3><p class="price">'+ money(p.price) +'</p>' + specList(p)+
+      html +='<li class="card" data-action="viewProduct" data-id="'+ p.id+'">'+headphoneSvg(cardColor(p))+
+        '<h3>' + p.name + '</h3><p class="price">'+ money(p.price) +'</p>' + swatches(p) + specList(p, true)+
         '<button type="button" class="btn primary" id="view-'+ p.id + '" data-action="viewProduct" data-id="'+p.id+ '">View details<span class="sr-only"> for '+ p.name + '</span></button></li>';
     });
     html+='</ul>' ;
@@ -350,13 +365,17 @@ function renderS6() {
 
 function renderS7() {
   const o= state.order;
-  let html = head( 'S7','Your order is complete.' );
-  html+='<div class="panel"><p class="big-order">Order number: '+ o.number +'</p><dl class="summary">'+
+  let html = '<p class="state-label">'+ labels.S7 +'</p>' +
+    '<div class="success-banner"><svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="#1a7f37"/><path d="M6.5 12.5 L10.5 16.5 L17.5 8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
+    '<div><h2 id="heading" tabindex="-1">Your order is complete.</h2><p>Thank you! Your order has been placed and confirmed.</p></div></div>' ;
+  html+='<div class="panel"><p class="big-order">Order number: '+ o.number +'</p>'+
+    '<div class="cart-item confirm-item">' + headphoneSvg(o.color)+
+    '<dl class="summary">'+
     '<dt>Product</dt><dd>' +o.name +'</dd>'+
     '<dt>Model</dt><dd>' +o.model +'</dd>'+
     '<dt>Color</dt><dd>' +o.color +'</dd>'+
     '<dt>Quantity</dt><dd>' +o.qty +'</dd>'+
-    '<dt>Total</dt><dd>' +money(o.total)+'</dd></dl>' ;
+    '<dt>Total</dt><dd>' +money(o.total)+'</dd></dl></div>' ;
   if (o.fulfillment==='pickup'){
     html += '<h3>Pickup</h3><p>Pickup store: ' +o.store+'</p><p>We’ll send you a notification when your order is ready for pickup.</p>';
   } else {
@@ -408,6 +427,9 @@ function openProduct(id) {
   if(state.draft.id !==id){
     state.draft= (c && c.id ===id) ? Object.assign({},c) : { id: id, color: '',qty: 1,fulfillment: '', store: '' };
   }
+  const picked=state.cardColors[id];
+  if (picked)state.draft.color =picked;
+  else if(!state.draft.color)state.draft.color= getProduct(id).colors[0];
   state.editing= !!(c && c.id=== id);
   go( 'S2' );
 }
@@ -440,8 +462,6 @@ function clearAll() {
   announce('Filters cleared. Showing ' + products.length + ' of '+products.length+ ' headphones');
 }
 
-// Shipping is always unavailable (S4), and the first pickup store checked is
-// always unavailable (S4), so users must recover by picking another store.
 function storeFails(id) {
   if (!state.failedStore) state.failedStore = id;
   return id === state.failedStore || !getStore(id).available;
@@ -530,6 +550,11 @@ const actions ={
   goS1: function () { go( 'S1'); },
   goCart: function () { go( 'S5'); },
   viewProduct: function (data) { openProduct(data.id); },
+  pickColor: function (data) {
+    state.cardColors[data.id]= data.color;
+    render();
+    announce( data.color + ' selected');
+  },
   removeChip: function (data) {
     const key = data.key;
     const empty =key === 'maxPrice' ? '' : false;
@@ -596,7 +621,7 @@ app.addEventListener('change',function (e) {
     if (t.id ==='anc')state.filters.anc = t.checked;
     save();
   }else if(state.screen === 'S2' ){
-    if (t.name=== 'color' ) state.draft.color= t.value;
+    if (t.name=== 'color' ) { state.draft.color= t.value; state.cardColors[state.draft.id] =t.value; }
     if (t.name=== 'fulfillment' ) state.draft.fulfillment= t.value;
     if (t.id=== 'qty' ) state.draft.qty= Number(t.value);
     errors = {};
