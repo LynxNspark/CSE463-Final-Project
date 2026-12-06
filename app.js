@@ -350,13 +350,17 @@ function renderS6() {
 
 function renderS7() {
   const o= state.order;
-  let html = head( 'S7','Your order is complete.' );
-  html+='<div class="panel"><p class="big-order">Order number: '+ o.number +'</p><dl class="summary">'+
+  let html = '<p class="state-label">'+ labels.S7 +'</p>' +
+    '<div class="success-banner"><svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="#1a7f37"/><path d="M6.5 12.5 L10.5 16.5 L17.5 8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
+    '<div><h2 id="heading" tabindex="-1">Your order is complete.</h2><p>Thank you! Your order has been placed and confirmed.</p></div></div>' ;
+  html+='<div class="panel"><p class="big-order">Order number: '+ o.number +'</p>'+
+    '<div class="cart-item confirm-item">' + headphoneSvg(o.color)+
+    '<dl class="summary">'+
     '<dt>Product</dt><dd>' +o.name +'</dd>'+
     '<dt>Model</dt><dd>' +o.model +'</dd>'+
     '<dt>Color</dt><dd>' +o.color +'</dd>'+
     '<dt>Quantity</dt><dd>' +o.qty +'</dd>'+
-    '<dt>Total</dt><dd>' +money(o.total)+'</dd></dl>' ;
+    '<dt>Total</dt><dd>' +money(o.total)+'</dd></dl></div>' ;
   if (o.fulfillment==='pickup'){
     html += '<h3>Pickup</h3><p>Pickup store: ' +o.store+'</p><p>We’ll send you a notification when your order is ready for pickup.</p>';
   } else {
@@ -440,8 +444,6 @@ function clearAll() {
   announce('Filters cleared. Showing ' + products.length + ' of '+products.length+ ' headphones');
 }
 
-// Shipping is always unavailable (S4), and the first pickup store checked is
-// always unavailable (S4), so users must recover by picking another store.
 function storeFails(id) {
   if (!state.failedStore) state.failedStore = id;
   return id === state.failedStore || !getStore(id).available;
